@@ -329,6 +329,9 @@ set -g history-limit 50000
 # Mouse Mode
 set -g mouse on
 
+# Allow SSH agent passthrough
+set -ga update-environment " SSH_AUTH_SOCK"
+
 run-shell ~/.dotfiles/tmux-plugins/tmux-better-mouse-mode/scroll_copy_mode.tmux
 # Copy to the system clipboard on macOS only (Linux hosts are reached over
 # SSH and have no local clipboard tool)
