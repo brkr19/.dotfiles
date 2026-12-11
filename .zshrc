@@ -141,7 +141,44 @@ export LESS='eFRX -Pslines %lt-%lb (%Pb\%) file %f'
 export TERM=xterm-256color
 [ -n "$TMUX" ] && export TERM=screen-256color
 
+# An apt upgrade replaces /usr/bin/tmux while a long-lived server keeps running
+# the old binary, and the new client can then fail to attach ("open terminal
+# failed: not a terminal"). The old binary stays runnable as /proc/<pid>/exe
+# for as long as that server lives, so talk to the server with it. With no
+# server, or an up-to-date one, this is plain tmux. Never kills anything: run
+# `tmux kill-server` yourself to move to the new version.
+
+# PID of the default-socket server if its binary has been replaced, else fails.
+_tmux_stale_server() {
+  local pid exe
+  if [[ -n $TMUX ]]; then
+    pid=${${TMUX#*,}%%,*}
+  else
+    pid=$(command tmux display-message -p '#{pid}' 2>/dev/null)
+    if [[ -z $pid ]]; then
+      local -a servers=(${(f)"$(pgrep -u $UID -x 'tmux: server')"})
+      (( ${#servers} == 1 )) && pid=$servers[1]
+    fi
+  fi
+  [[ -n $pid ]] && exe=$(readlink /proc/$pid/exe 2>/dev/null) && [[ $exe == *' (deleted)' ]] && echo $pid
+}
+
+tmux() {
+  local pid
+  if pid=$(_tmux_stale_server); then
+    /proc/$pid/exe "$@"
+  else
+    command tmux "$@"
+  fi
+}
+
 if [ -z "$TMUX" ]; then
+  if _tmux_pid=$(_tmux_stale_server); then
+    echo "tmux: your server (pid $_tmux_pid) runs $(/proc/$_tmux_pid/exe -V), replaced by $(command tmux -V)."
+    echo "      Attaching with the old version. Run 'tmux kill-server' when you can lose these sessions."
+  fi
+  unset _tmux_pid
+
   DEFAULT_TMUX_SESSION=default
 
   # Create a new default session if one doesn't exist
