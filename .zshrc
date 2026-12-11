@@ -173,7 +173,11 @@ tmux() {
 }
 
 if [ -z "$TMUX" ]; then
+  # Printed here, it's hidden once tmux attaches (it shows again on detach),
+  # so the attach below also puts it in the status line.
+  unset _tmux_notice
   if _tmux_pid=$(_tmux_stale_server); then
+    _tmux_notice="Old tmux: your server runs $(/proc/$_tmux_pid/exe -V), installed is $(command tmux -V). Run 'tmux kill-server' when you can lose these sessions."
     echo "tmux: your server (pid $_tmux_pid) runs $(/proc/$_tmux_pid/exe -V), replaced by $(command tmux -V)."
     echo "      Attaching with the old version. Run 'tmux kill-server' when you can lose these sessions."
   fi
@@ -197,8 +201,13 @@ if [ -z "$TMUX" ]; then
 
   # Connect to a session automatically
   if [ -n "$TMUX_AUTO_ATTACH" ]; then
-    tmux a -t $DEFAULT_TMUX_SESSION
+    if [ -n "$_tmux_notice" ]; then
+      tmux a -t $DEFAULT_TMUX_SESSION \; display-message -d 10000 "$_tmux_notice"
+    else
+      tmux a -t $DEFAULT_TMUX_SESSION
+    fi
   fi
+  unset _tmux_notice
 fi
 
 if [ -n "$TMUX" ]; then
